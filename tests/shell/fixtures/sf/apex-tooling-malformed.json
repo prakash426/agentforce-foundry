@@ -1,0 +1,23 @@
+{
+  "status": 0,
+  "result": {
+    "summary": {
+      "outcome": "Passed",
+      "testsRan": 2,
+      "passing": 2,
+      "failing": 0,
+      "skipped": 0,
+      "testRunId": "707000000000012",
+      "passRate": "100%"
+    },
+    "tests": [
+      {
+        "MethodName": "highOnOutage",
+        "Outcome": "Pass",
+        "FullName": "ServiceTriageActionTest.highOnOutage"
+      },
+      "coverage-summary-placeholder"
+    ]
+  },
+  "warnings": []
+}
