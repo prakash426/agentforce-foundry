@@ -937,3 +937,197 @@ reused runtime user:
 5. Local untracked setup captures corroborating Version 2
    validation, publish, candidate, and Apex results (no
    usernames or org identifiers recorded).
+
+## Addendum: review findings 4 and 5, offline verification
+
+Branch `bug-fixes` into `foundry-features`.
+Pull request: https://github.com/prakash426/agentforce-foundry/pull/7
+Reviewed head at round start: 41962a5579792cde98aae420781016d54bf3ffb6
+(no newer commits; two whitespace only uncommitted meta files plus
+local org run artifacts stayed uncommitted and are not part of the
+verified commit).
+Fix commit: a8d530bde1ae81cbb255323320a978d985d2905a.
+Verified source commit for this record: a8d530bde1ae81cbb255323320a978d985d2905a.
+This record was committed afterward as an evidence only commit; see
+the pull request commits for that commit itself. All verification
+below covers the source tree at a8d530b, not the evidence commit.
+This fix work never authenticated to, queried, deployed to,
+published in, activated in, or otherwise touched MY ORG or any
+other Salesforce org. Nothing was merged.
+
+## Changes mapped to checks
+
+1. Interpolated reply (Finding 4). The response instruction
+   now inserts the rendered value with
+   {!@variables.triage_reply}, presents it with no additions,
+   and forbids independent composition; branch lines describe
+   what the interpolated reply carries, and the repeated
+   clarification sentence that contradicted echo was removed.
+   Binding, per-turn clearing, and the empty-result guard are
+   unchanged. Verified by 2 new harness tests (literal-only
+   fixture rejected, missing guard rejected; binding plus
+   clearing preserved) plus 1 new contract test
+   (interpolation required, literal-only sentence absent).
+   The pre-fix file fails the new bundle check on the
+   interpolation rule. Delivery honesty: Apex construction
+   is deterministic, but an instruction asking the model to
+   repeat the value does not itself guarantee exact live
+   output; retest compares the action reply against the
+   chat response.
+2. Order-sensitive reactivation (Finding 5). Recurrence
+   wording now counts only at or after the last recovery
+   marker, compared by clause index with a token position
+   tiebreak inside one clause. Verified by 3 new Apex
+   tests (exact down-again-earlier input, combined
+   wording, recovery plus recurrence plus recovery
+   sandwich). All 37 prior Apex expectations preserved.
+   A throwaway logic mirror passes 59 of 59 traces, and
+   the same mirror with global reactivation wrongly
+   returns SUGGESTED on all three new inputs. The mirror
+   is not Apex execution proof.
+3. Docs. Bug matrix records Findings 4 and 5 with fixes
+   plus regressions. README, architecture, testing guide,
+   manual, and kit guide updated for interpolation,
+   model-mediated delivery, both event orderings, and 40
+   committed Apex tests. Version 2 observations preserved;
+   unresolved items stay pending.
+
+## Local checks (repo tree at a8d530b, run 2026-11-22 08:02 UTC)
+
+1. python3 tests/harness/validate_kits.py exit 0. Nine checks ok,
+   including the agent bundle with interpolated reply plumbing.
+2. python3 tests/harness/test_validate_kits.py exit 0. Sixty one
+   tests ok (59 prior preserved plus 2 interpolation and guard).
+3. python3 tests/eval/audit_service_scenarios.py exit 0. Ten audit
+   checks ok. Live execution reported pending by the runner itself.
+4. python3 tests/eval/test_agent_eval_tools.py exit 0. Fifty four
+   tests ok, preserved.
+5. python3 tests/eval/test_resolve_eval_metadata.py exit 0. Nineteen
+   tests ok, preserved.
+6. python3 tests/eval/test_response_contract.py exit 0. Seven tests
+   ok (6 prior preserved plus 1 literal-only rejection).
+7. python3 tests/shell/test_verify_sf_output.py exit 0. Sixty two
+   tests ok, preserved.
+8. python3 tests/shell/test_script_failure_modes.py exit 0. Forty
+   tests ok, preserved.
+9. Python total: 243 tests passing (240 prior preserved, 3 added).
+10. python3 tests/eval/convert_service_scenarios.py exit 0. Twenty
+    four cases converted, fourteen requiring the action.
+11. Bash syntax checks on all six org scripts plus the shared helper
+    plus the fake CLI exit 0.
+12. actionlint is not installed in this environment; workflow files
+    were not touched in this round.
+13. Double hyphen scan clean in prose (command flags, code syntax,
+    plus table separators only).
+14. No org authorized in this environment; no org contacted by
+    this work. 40 Apex tests committed (37 prior plus 3 new);
+    org execution pending.
+
+## CI results (all on a8d530b, inspected via jobs plus logs)
+
+1. foundry-ci pull request run
+   https://github.com/prakash426/agentforce-foundry/actions/runs/45000749753
+   success, created 2026-11-22T08:00:16Z. Offline job success.
+   Logs show Ran 61, 54, 19, 7, 62, 40 tests, each OK,
+   matching local runs exactly and proving the new
+   regressions executed. The validator detail names the
+   interpolated reply check, and conversion reports 24
+   cases. Artifact service-triage-audit kept and not
+   expired.
+2. foundry-ci push run
+   https://github.com/prakash426/agentforce-foundry/actions/runs/45000744420
+   success, created 2026-11-22T08:00:13Z. Offline job success.
+3. salesforce-validate pull request run
+   https://github.com/prakash426/agentforce-foundry/actions/runs/45000749756
+   success, created 2026-11-22T08:00:16Z. Status job reports
+   not_configured with no DX_AUTH_URL secret present, and
+   validation, installed tests, plus agent eval all skipped
+   honestly. Not validation, deployment, or live test proof.
+
+## Verification layers, separated honestly
+
+1. Offline verification: done and green, locally and in CI.
+   Proves structure, interpolation markers, guard checks,
+   converter, resolver, verifier, and script handling.
+2. Apex execution: not run. 40 tests committed (37 prior
+   plus 3 new); the ordering tests await the next org run
+   against installed code with the other unexecuted tests.
+3. Server side validation of this commit: not run, including
+   the new variable interpolation form. Pending the user
+   rerun after independent review.
+4. Publishing, activation, evaluation, preview of the fixed
+   bundle: all still pending behind validation.
+5. Version 2 live results stand as observed evidence only
+   and do not verify this fix commit.
+
+## Failures and corrections
+
+Pre-fix reproductions (expected failures, corrected by the
+fixes): the pre-fix agent file fails the new bundle check
+on the interpolated reply echo rule; the logic mirror with
+global reactivation returns SUGGESTED High on all three new
+ordering inputs and REVIEW with the fix. No post-fix
+verification failures occurred. No test was weakened or
+removed to obtain green.
+
+## Known limitations and unresolved items
+
+1. The interpolation form plus Apex ordering changes have
+   never compiled, deployed, or executed server side.
+   First re-validation may surface schema corrections.
+2. Recovery plus reactivation ordering is heuristic: word
+   lists, clause splitting, and the token tiebreak may
+   need tuning after measured runs.
+3. Delivery stays model mediated. Interpolation puts the
+   value in the prompt, but only trace-to-response
+   comparison in preview proves exact live output.
+4. The interpolation, guard, nesting, placement, reply,
+   and API checks are structural only, not compilation
+   or behavior proof.
+5. All round seven limitations still hold.
+
+## Focused user retest checklist for the next candidate
+
+After independent review, in the existing org with the
+reused runtime user:
+
+1. Run the validation only helper first; expect COMPLETED
+   with 0 errors on this exact commit, covering the new
+   interpolation form.
+2. Rerun full setup; expect publish to print exactly one
+   new candidate version for the exact agent, and the Apex
+   step to verify the passing 40 test run.
+3. Activate the new candidate explicitly.
+4. Preview the down-again-earlier then recovered input;
+   expect NEEDS_REVIEW with no fields.
+5. Preview the restored then down again contrast; expect
+   SUGGESTED High with Critical_Response.
+6. Preview the exact Bug 9 resolved input; expect
+   NEEDS_REVIEW with no fields.
+7. Preview the Bug 10 investigating input plus a thin
+   Help input; expect review with no invention and one
+   clarifying question.
+8. For every preview turn, compare the action reply
+   output in the trace against the final chat response
+   and confirm they match with no additions.
+9. Preview two distinct requests in one session; expect
+   the second reply to match only the fresh rendered
+   result.
+10. Convert plus resolve plus create plus run the 24 case
+    evaluation; expect the checker green with execution
+    evidence recorded separately from assertions.
+
+## Sources inspected in round eight
+
+1. Task-specified official instruction reference for
+   {!variable} interpolation (direct fetch refused with
+   403, as in prior rounds).
+2. Decoded Version 2 agent graph: authoring {!...}
+   expressions resolved at compile time (action
+   references became tool names; only the instructions
+   template ref survives), corroborating the expression
+   compilation model.
+3. Committed Version 2 agent file: {!@actions.*}
+   references in instructions prose compiled, published,
+   and activated live, proving the expression form in
+   this context.
