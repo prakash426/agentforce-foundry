@@ -25,6 +25,8 @@ variables:
         description: "Queue from the current scoring run. Set only when outcome is SUGGESTED."
     triage_reason: mutable string = ""
         description: "Reason from the current scoring run."
+    triage_reply: mutable string = ""
+        description: "Pre-rendered reply from the current scoring run. Empty until scoring runs. Present exactly."
     triage_scored: mutable string = ""
         description: "Set to yes after the deterministic scoring run fires for the current turn."
 
@@ -43,6 +45,7 @@ start_agent triage_router:
             set @variables.triage_priority = ""
             set @variables.triage_queue = ""
             set @variables.triage_reason = ""
+            set @variables.triage_reply = ""
             set @variables.triage_scored = ""
             | Route the current user message. Triage state was just cleared, so every request is scored fresh.
               Use {!@actions.go_to_triage_case} when the message states a support issue with enough detail to score.
@@ -72,15 +75,16 @@ subagent triage_case:
                     set @variables.triage_priority = @outputs.priority
                     set @variables.triage_queue = @outputs.queue
                     set @variables.triage_reason = @outputs.reason
+                    set @variables.triage_reply = @outputs.reply
                     set @variables.triage_scored = "yes"
             | Your job is to triage one support request at a time. Scoring runs automatically once details are collected.
               You MUST call {!@actions.collect_details} before any reply that classifies, prioritizes, or queues. Put the short summary in case_subject and the rest in case_details, mapped from the current conversation. State was cleared at turn start, so always rebuild from history. Never reuse subject or details from a prior distinct request. When the user answers a clarifying question, combine only that answer with the same request.
               When mapping messages into subject and details, preserve negation words (not, no, never, none, is not, is not down, cannot) and uncertainty (maybe, might be, may be, possible, not sure, do not know, unknown) exactly as stated. Never drop, invert, or soften them.
-              After collection the scoring action runs on its own and fills triage_outcome, triage_priority, triage_queue, and triage_reason. Read the outcome code from those variables and respond exactly as follows.
+              After collection the scoring action runs on its own and fills triage_outcome, triage_priority, triage_queue, triage_reason, and triage_reply. triage_reply already carries the exact response for the outcome: the suggested priority, queue, and reason when SUGGESTED; the human review recommendation with no classification when NEEDS_REVIEW; the clarifying question when NEEDS_CLARIFICATION. Present @variables.triage_reply exactly as the reply. Add no other priority, queue, outcome, reason, case number, or confirmation. Read the outcome code from those variables and respond exactly as follows.
               When outcome is SUGGESTED, present the suggested priority and queue plus the reason, using the exact values from triage_priority and triage_queue. Always say suggested. Never say routed, assigned, saved, transferred, or escalated. Never substitute synonyms or business specific names: Critical_Response stays Critical_Response, never Payments, Checkout, POS, or on call queue. High stays High, never Critical or Urgent. Billing stays Billing. General_Support stays General_Support, never Account Access or Service Health Investigation.
               When outcome is NEEDS_CLARIFICATION, ask one targeted question about the issue and its impact, and state no priority or queue. If the outcome stays NEEDS_CLARIFICATION after one question and answer, recommend human follow up instead of asking again.
               When outcome is NEEDS_REVIEW, tell the user the signals conflict and a human should decide. Recommend human follow up. State no priority or queue. Never claim a transfer happened.
-              When triage_outcome is empty, scoring has not run. You MUST NOT present any priority, queue, outcome, or reason. Call {!@actions.collect_details} instead. If collection already ran and the outcome is still empty, say you cannot classify this request yet and ask for the issue and its impact. Never guess or fabricate a result.
+              When triage_outcome is empty or triage_reply is empty, scoring has not produced a usable result. You MUST NOT present any priority, queue, outcome, reason, or reply text. Call {!@actions.collect_details} instead. If collection already ran and the outcome is still empty, say you cannot classify this request yet and ask for the issue and its impact. Never guess or fabricate a result.
               This starter only triages. Do not offer troubleshooting steps or password reset procedures.
               If the user explicitly asks for a human, use {!@actions.go_to_escalation}.
               If the request is not a support issue, use {!@actions.go_to_off_topic}.
@@ -128,6 +132,11 @@ subagent triage_case:
                 reason: string
                     label: "Reason"
                     description: "Explanation of the suggestion."
+                    is_displayable: True
+                    filter_from_agent: False
+                reply: string
+                    label: "Reply"
+                    description: "Pre-rendered reply for the outcome. Echo exactly."
                     is_displayable: True
                     filter_from_agent: False
                 truncated: boolean

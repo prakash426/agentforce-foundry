@@ -61,6 +61,21 @@ class ResponseContractTest(unittest.TestCase):
       for phrase in FORBIDDEN_PRESENTATIONS:
         self.assertNotIn(phrase, text, msg="%s presents %s" % (path.name, phrase))
 
+  def test_agent_echoes_rendered_reply(self):
+    text = AGENT.read_text()
+    self.assertIn("Present @variables.triage_reply exactly as the reply", text)
+    self.assertIn("Add no other priority, queue, outcome, reason, case number, or confirmation", text)
+
+  def test_review_and_clarify_state_no_fields(self):
+    text = AGENT.read_text()
+    self.assertIn("When outcome is NEEDS_CLARIFICATION", text)
+    self.assertIn("When outcome is NEEDS_REVIEW", text)
+    for branch in ("When outcome is NEEDS_CLARIFICATION", "When outcome is NEEDS_REVIEW"):
+      line = [ln for ln in text.splitlines() if branch in ln]
+      self.assertEqual(1, len(line), msg="expected one " + branch + " rule line")
+      self.assertIn("no priority or queue", line[0].lower(),
+                    msg=branch + " must state no fields")
+
 
 if __name__ == "__main__":
   unittest.main()

@@ -301,11 +301,20 @@ def check_agent_bundle(root):
   if value != RUNTIME_USER_PLACEHOLDER:
     return ("agent-bundle", False, "agent script default_agent_user must carry the reusable placeholder, "
                                    "never a real username")
+  for marker, why in (
+      ("triage_reply", "triage_reply variable"),
+      ("set @variables.triage_reply = @outputs.reply", "reply output binding"),
+      ('set @variables.triage_reply = ""', "router reply clearing"),
+      ("Pre-rendered reply for the outcome", "reply output declaration"),
+      ("Present @variables.triage_reply exactly as the reply", "reply echo rule")):
+    if marker not in text:
+      return ("agent-bundle", False, "agent script lacks " + why + "; scoring must render "
+                                     "the reply deterministically and the agent must echo it")
   if "AGENT" not in meta.read_text():
     return ("agent-bundle", False, "bundle meta does not declare AGENT type")
   return ("agent-bundle", True, "agent script and bundle meta present with action binding, transitions, "
-                                "deterministic scoring, access block runtime user, and no nested "
-                                "conditionals (structural only; server compile plus live "
+                                "deterministic scoring plus rendered reply, access block runtime user, "
+                                "and no nested conditionals (structural only; server compile plus live "
                                 "execution need an org run)")
 
 

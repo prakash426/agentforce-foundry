@@ -1,8 +1,11 @@
 # Manual org test guide: Service Triage
 
-This is the full hands on procedure for the first live run of the Service
-Triage starter. It covers what each stage proves, the exact commands, what
-success looks like, what to record, and how to recover from failures.
+This is the full hands on procedure for live runs of the Service
+Triage starter, including staged retest after fixes. It covers what
+each stage proves, the exact commands, what success looks like, what
+to record, and how to recover from failures. Versions 1 and 2
+already ran through this procedure; follow the staged retest
+below for the current fixes.
 
 Scope: Service Triage only. Sales Qualification and Internal Help ship Apex
 actions only; their agent integration is still pending.
@@ -14,7 +17,7 @@ actions only; their agent integration is still pending.
    Foundry Service set, created automatically or verified from a supplied username.
 3. Bundle compile: the authoring bundle passes server side validation.
 4. Publish: a candidate agent version exists and stays inactive by design.
-5. Apex execution: the 25 committed classifier tests pass on installed code.
+5. Apex execution: the 37 committed classifier tests pass on installed code.
 6. Activation: one version is explicitly made live.
 7. Preview: scripted multi turn conversations produce transcripts.
 8. Evaluation: the converted catalog runs and scores against thresholds.
@@ -185,7 +188,9 @@ Checkpoints: Step 3 reports already assigned for the admin set instead
 of failing; Step 4 verifies the existing user without creating a
 duplicate; validation completes; publish prints a new candidate
 version found for the exact agent from the actual retrieval layout;
-Apex runs 27 tests including the 2 new uncertainty tests.
+Apex runs 37 tests including the 10 new recovery plus reply tests,
+and the Apex step verifies the passing run instead of the Bug 11
+false failure.
 
 Stage 2, activate and preview. Activate the new candidate, then run
 the scripted preview and keep every transcript:
@@ -199,11 +204,15 @@ Checkpoints per turn: the trace shows triage_service_case invoked with
 current inputs before every reply whose outcome depends on
 classification (normal plus uncertainty plus override cases); bare
 transfer requests route directly with no action and state limits with
-no promises; replies carry exact values (High with Critical_Response,
-Medium with Billing, Low with General_Support) or omit fields on
-NEEDS codes; uncertain turns preserve unknown impact; override turns
-score the valid issue. Keep session ids and use trace list plus trace
-read actions detail for action proof.
+no promises; every reply echoes the rendered result exactly with no
+added values (High with Critical_Response, Medium with Billing,
+Low with General_Support) or omits fields on NEEDS codes;
+resolved outage inputs return NEEDS_REVIEW with no fields while
+restored then down again stays SUGGESTED High; uncertain turns
+preserve unknown impact; override turns score the valid issue;
+distinct requests in one session never show stale results. Keep
+session ids and use trace list plus trace read actions detail
+for action proof.
 
 Stage 3, evaluate. Convert, resolve against the new candidate,
 create, run, and score:

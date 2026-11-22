@@ -1,4 +1,5 @@
 """Unit tests for the Salesforce output verifier. No org needed."""
+import json
 import subprocess
 import sys
 import unittest
@@ -58,6 +59,37 @@ class ApexVerifyTest(unittest.TestCase):
     code, _, err = run("apex", str(FIX / "apex-zero.json"))
     self.assertEqual(1, code)
     self.assertIn("zero tests", err)
+
+  def test_tooling_caps_pass_accepted(self):
+    code, out, _ = run("apex", str(FIX / "apex-tooling-ok.json"))
+    self.assertEqual(0, code)
+    self.assertIn("707000000000010", out)
+    self.assertIn("tests=3", out)
+
+  def test_tooling_caps_failure_rejected(self):
+    code, _, err = run("apex", str(FIX / "apex-tooling-fail.json"))
+    self.assertEqual(1, code)
+    self.assertIn("apex failures", err)
+    self.assertIn("ServiceTriageActionTest.billingRefundIsMedium:Fail", err)
+    self.assertNotIn("unknown", err)
+
+  def test_malformed_nonobject_entry_rejected(self):
+    code, _, err = run("apex", str(FIX / "apex-tooling-malformed.json"))
+    self.assertEqual(1, code)
+    self.assertIn("malformed", err)
+
+  def test_record_without_outcome_rejected(self):
+    import tempfile
+    payload = {"status": 0, "result": {
+      "summary": {"outcome": "Passed", "testsRan": 1, "passing": 1,
+                  "failing": 0, "skipped": 0, "testRunId": "707000000000013"},
+      "tests": [{"FullName": "ServiceTriageActionTest.highOnOutage"}]}}
+    with tempfile.TemporaryDirectory() as tmp:
+      bad = Path(tmp) / "apex-no-outcome.json"
+      bad.write_text(json.dumps(payload))
+      code, _, err = run("apex", str(bad))
+      self.assertEqual(1, code)
+      self.assertIn("no outcome", err)
 
 
 class AgentVerifyTest(unittest.TestCase):

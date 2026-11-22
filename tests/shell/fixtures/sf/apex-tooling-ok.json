@@ -1,0 +1,99 @@
+{
+  "status": 0,
+  "result": {
+    "summary": {
+      "failRate": "0%",
+      "failing": 0,
+      "hostname": "https://example-dev-ed.develop.my.salesforce.com",
+      "orgId": "00D000000000001",
+      "outcome": "Passed",
+      "passRate": "100%",
+      "passing": 3,
+      "skipped": 0,
+      "testRunId": "707000000000010",
+      "testStartTime": "2026-11-16T07:12:22.000Z",
+      "testsRan": 3,
+      "userId": "005000000000001",
+      "username": "triage.test.abc123@example.com",
+      "commandTime": "115 ms",
+      "testExecutionTime": "356 ms",
+      "testTotalTime": "356 ms",
+      "orgWideCoverage": "51%",
+      "testRunCoverage": "97%"
+    },
+    "tests": [
+      {
+        "Id": "07M000000000001",
+        "QueueItemId": "709000000000001",
+        "StackTrace": null,
+        "Message": null,
+        "AsyncApexJobId": "707000000000010",
+        "MethodName": "highOnOutage",
+        "Outcome": "Pass",
+        "ApexClass": {
+          "Id": "01p000000000001",
+          "Name": "ServiceTriageActionTest",
+          "NamespacePrefix": null
+        },
+        "RunTime": 69,
+        "FullName": "ServiceTriageActionTest.highOnOutage"
+      },
+      {
+        "Id": "07M0000000000002",
+        "QueueItemId": "709000000000001",
+        "StackTrace": null,
+        "Message": null,
+        "AsyncApexJobId": "707000000000010",
+        "MethodName": "billingRefundIsMedium",
+        "Outcome": "Pass",
+        "ApexClass": {
+          "Id": "01p000000000001",
+          "Name": "ServiceTriageActionTest",
+          "NamespacePrefix": null
+        },
+        "RunTime": 12,
+        "FullName": "ServiceTriageActionTest.billingRefundIsMedium"
+      },
+      {
+        "Id": "07M000000000003",
+        "QueueItemId": "709000000000001",
+        "StackTrace": null,
+        "Message": null,
+        "AsyncApexJobId": "707000000000010",
+        "MethodName": "outageResolvedNeedsReview",
+        "Outcome": "Pass",
+        "ApexClass": {
+          "Id": "01p000000000001",
+          "Name": "ServiceTriageActionTest",
+          "NamespacePrefix": null
+        },
+        "RunTime": 8,
+        "FullName": "ServiceTriageActionTest.outageResolvedNeedsReview"
+      }
+    ],
+    "coverage": {
+      "coverage": [
+        {
+          "id": "01p000000000001",
+          "name": "ServiceTriageAction",
+          "totalLines": 200,
+          "lines": {"1": 1},
+          "totalCovered": 194,
+          "coveredPercent": 97
+        }
+      ],
+      "records": [
+        {
+          "ApexTestClass": {"Id": "01p000000000002", "Name": "ServiceTriageActionTest"},
+          "Coverage": {"coveredLines": [1], "uncoveredLines": [2]},
+          "TestMethodName": "highOnOutage",
+          "NumLinesCovered": 194,
+          "ApexClassOrTrigger": {"Id": "01p000000000001", "Name": "ServiceTriageAction"},
+          "NumLinesUncovered": 6
+        }
+      ],
+      "summary": {"totalLines": 200, "coveredLines": 194, "coveredPercent": 97}
+    }
+  },
+  "warnings": []
+}

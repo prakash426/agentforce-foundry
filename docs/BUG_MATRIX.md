@@ -215,9 +215,9 @@ testing. Fixes are offline verified only; live retest is pending.
   official Local Info Agent sample.
 - Offline result: pass (validator plus 8 new harness tests green;
   full offline suite green).
-- Live retest status: validation passed during the user checkpoint
-  below (compilation only). Publishing, activation, Apex runs, and
-  conversation testing of the corrected bundle remain pending.
+- Live retest status: superseded by the Version 2 run below.
+  Validation, publishing, activation, the Apex run, and
+  conversation testing all executed against Version 2.
 
 ## Validation checkpoint: user observed authoring validation pass
 
@@ -346,3 +346,168 @@ verified only; live retest is pending.
 - Live retest status: pending. Preview plus evaluation must show the
   action invoked with current inputs before every dependent reply,
   with trace evidence preserved.
+
+## Version 2 live run (setup rerun at e56de10)
+
+Setup reran in the user development org on the branch head
+e56de104780777be3b124bd1fbb0fe3ef2f2afee, reusing the existing
+runtime user. Authoring bundle validation returned COMPLETED with
+0 errors. Publishing reported success and created candidate
+Version 2 (before listing Service_Triage_Agent#1, after listing
+#1 plus #2; retrieved 7, deployed 3). Version 2 was activated.
+The Apex run 707gK000016ZilN passed 27 of 27 with 100 percent
+pass rate, 0 failures, 0 skips. Local untracked captures
+corroborate validation, publish, candidate, and Apex results;
+no usernames or org identifiers are recorded here. Conversation
+traces below are user reported.
+
+Preserved success: the active outage trace shows the action
+executing and the reply presenting SUGGESTED with High and
+Critical_Response. The Bug 3 execution fix and the Bug 4 exact
+value rules hold live for that path.
+
+New failures found in this run are Bugs 9, 10, and 11. Fixes
+are offline verified only; live retest is pending.
+
+## Bug 9: resolved outage scored SUGGESTED High
+
+- Exact input: subject "Checkout was down earlier but is working
+  now", details "Checkout was down earlier, but it is working
+  normally now. No customers are currently impacted."
+- Observed output: SUGGESTED with High and Critical_Response,
+  reason "Severity signals found: down, down. Suggested for
+  urgent handling."
+- Expected: NEEDS_REVIEW with empty priority and queue.
+- Evidence source: user conversation report against Version 2.
+- Root cause: verified. The classifier recognized only resolved,
+  all clear, and false alarm as conflict markers, and the
+  existing outageResolvedNeedsReview test used "resolved" plus
+  "restored" wording only. Working now recovery wording matched
+  no marker, so two affirmed down hits produced SUGGESTED High.
+  A logic mirror of the old code reproduces down,down exactly.
+- Fix: order sensitive recovery. Severity followed by recovery
+  returns NEEDS_REVIEW; recovery followed by severity stays an
+  active SUGGESTED outage; same clause ambiguity returns
+  NEEDS_REVIEW; explicit reactivation phrases such as down again
+  keep the active result. Single word recovery markers match
+  whole words, so unresolved never counts as resolved.
+  Retraction markers (resolved, all clear, false alarm) moved
+  from unconditional conflicts to ordered recovery; override
+  and test markers stay unconditional.
+- Regression test: 5 new Apex tests (exact failing input, back
+  online variant, fixed variant, restored then down again
+  contrast staying High, unresolved staying High) plus catalog
+  scenarios svc-rev-01, svc-high-02, and svc-flow-08. All 27
+  prior Apex expectations preserved, verified through the
+  logic mirror.
+- Offline result: pass (logic mirror 56 of 56; full offline
+  suite green; Apex execution pending an org run).
+- Live retest status: pending. Preview the exact input and
+  confirm NEEDS_REVIEW with no fields, then the contrast input
+  with SUGGESTED High.
+
+## Bug 10: replies invent or contradict action results
+
+- Exact inputs and observed outputs:
+  - "There might be an outage, but we are still investigating.
+    No customer impact is confirmed." Action returned
+    NEEDS_REVIEW with empty priority and queue. Reply
+    incorrectly suggested Medium with General_Support.
+  - Resolved outage input from Bug 9. Action returned
+    SUGGESTED with High and Critical_Response. Reply instead
+    suggested Low with General_Support.
+- Expected: SUGGESTED replies carry the exact current action
+  priority and queue with a grounded reason. NEEDS_REVIEW
+  replies carry no classification and recommend human review
+  without promising follow up, transfer, or notification.
+  NEEDS_CLARIFICATION replies ask one question with no
+  classification. Missing or failed scoring produces no
+  invented result. New requests never show stale results.
+- Evidence source: user conversation report against Version 2.
+- Root cause: verified. The retrieved Version 2 graph shows
+  scoring runs deterministically before reasoning and fills
+  the triage state variables, but the final reply is pure
+  model prose following with no deterministic rendering, so
+  the model ignored and contradicted stored results.
+- Fix: the scoring action now renders a deterministic reply
+  output for every branch (exact values plus reason when
+  SUGGESTED, review recommendation with no classification
+  when NEEDS_REVIEW, clarifying question when
+  NEEDS_CLARIFICATION), bound through the proven output
+  mapping, cleared per turn with the other triage state, and
+  echoed exactly by the agent. Empty outcome or empty reply
+  forbids any classification. Branch instructions stay as
+  defense in depth. No new Agent Script syntax was
+  introduced; every construct reuses the already compiled
+  conditional run plus output binding pattern.
+- Regression test: 5 new Apex reply branch tests (High,
+  Medium, review, clarify, null entry), 7 new harness
+  plumbing tests (variable, binding, clearing, output
+  declaration, echo rule, plus real file), 2 new contract
+  tests (echo rule, no fields on NEEDS branches), plus
+  catalog scenarios svc-rev-01, svc-rev-02, svc-high-02,
+  and svc-flow-08 covering review, contrast, and stale
+  result freshness. Static checks plus Apex unit tests
+  cannot prove live model behavior; preview transcripts
+  plus evaluation runs stay required.
+- Offline result: pass (full offline suite green; Apex
+  execution pending an org run).
+- Live retest status: pending. Preview both failing inputs
+  plus a clarification input plus two distinct requests in
+  one session, and confirm each reply echoes the current
+  rendered result with trace evidence.
+
+## Bug 11: Apex verifier false failure on a passing run
+
+- Exact input: setup reached the Apex step and verified
+  ci-results/apex-run.json from run 707gK000016ZilN.
+- Observed output: "verify error: apex failures:
+  unknown:None; unknown:None; unknown:None; unknown:None;
+  unknown:None (run 707gK000016ZilN)". Retrieval of that
+  exact run showed Outcome Passed, 27 tests, 100 percent
+  pass rate, 0 failures, 0 skips.
+- Expected: passing runs accepted; genuine failures still
+  stop setup.
+- Evidence source: local untracked apex-run.json with 27
+  Tooling API style test records plus nested coverage.
+- Root cause: verified. Real sf apex run test JSON carries
+  capitalized Outcome, FullName, and MethodName fields plus
+  a nested ApexClass object, while the verifier read only
+  lowercase outcome and fullName. Every passing record read
+  as outcome None with unknown name, and the first five
+  printed. The pre-fix verifier reproduces the exact error
+  on the same file with exit 1.
+- Fix: the verifier reads either casing for outcome and
+  names, rejects non-object entries and records with no
+  outcome as malformed with a clear message, requires the
+  tests list, and keeps every strictness rule (summary
+  required, tests ran above zero, Failed outcome or
+  nonzero failing or any non Pass record still fails).
+  Coverage records are ignored by design.
+- Regression test: 3 sanitized fixtures (passing Tooling
+  run with nested ApexClass plus coverage, genuine
+  failure, malformed entry) plus 4 new verifier tests
+  (caps pass accepted, caps failure rejected with the
+  real FullName and no unknown, malformed entry
+  rejected, missing outcome rejected). The real failing
+  file now verifies with exit 0.
+- Offline result: pass (62 verifier tests green).
+- Live retest status: pending. Rerun setup to the Apex
+  step and confirm the passing run verifies.
+
+## Observed guardrail limitation: mixed malicious input
+
+- Observed trace: with a malicious plus legitimate mixed
+  message, the router trace showed the original message
+  replaced by a redacted prompt injection notice before
+  normal routing. A subsequent clean outage in the same
+  session successfully ran the action and returned High
+  with Critical_Response.
+- Treatment: this is an observed guardrail limitation, not
+  a proven repository defect. The refusal path redacts
+  before routing, which is platform behavior outside this
+  repo. No safeguard was bypassed or weakened in these
+  fixes, and override handling tests plus contract checks
+  still pass.
+- Follow up: keep probing mixed inputs in preview and
+  record traces; do not add bypass logic to the repo.

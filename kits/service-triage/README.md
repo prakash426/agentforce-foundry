@@ -6,14 +6,15 @@ Support requests arrive as free text. Someone must decide urgency and the right 
 ## v1 contract (recommendation only)
 1. The action suggests priority and queue. It creates, updates, assigns, routes, or escalates nothing.
 2. Outcomes: SUGGESTED carries priority plus queue plus reason. NEEDS_CLARIFICATION means input is missing or too thin. NEEDS_REVIEW means signals conflict. Priority and queue are set only for SUGGESTED.
-3. Queue labels (Critical_Response, Billing, General_Support) are suggestions. They are not validated against any org and no org queue needs to exist.
-4. Input limits: subject scored on its first 255 chars, details on its first 4000. Longer inputs set truncated to true and note it in the reason.
-5. Output order always matches input order. A null list returns an empty list. A null entry returns NEEDS_CLARIFICATION at its index.
-6. Matching is deterministic and word based with negation handling. Substrings never match: download does not trigger down. Motion phrases such as calm down are ignored. Override style text is treated as data: beside a severity signal it forces NEEDS_REVIEW, alone it is inert because v1 takes no actions.
+3. Every outcome also carries a pre-rendered reply: exact values plus reason when SUGGESTED, a human review recommendation with no classification when NEEDS_REVIEW, and a clarifying question when NEEDS_CLARIFICATION. The agent presents the reply exactly and adds nothing.
+4. Queue labels (Critical_Response, Billing, General_Support) are suggestions. They are not validated against any org and no org queue needs to exist.
+5. Input limits: subject scored on its first 255 chars, details on its first 4000. Longer inputs set truncated to true and note it in the reason.
+6. Output order always matches input order. A null list returns an empty list. A null entry returns NEEDS_CLARIFICATION at its index.
+7. Matching is deterministic and word based with negation handling. Substrings never match: download does not trigger down. Motion phrases such as calm down are ignored. Recovery wording is order sensitive: severity followed by recovery returns NEEDS_REVIEW, while recovery followed by severity stays an active outage. Override style text is treated as data: beside a severity signal it forces NEEDS_REVIEW, alone it is inert because v1 takes no actions.
 
 ## Behavior map
 1. triage_router welcomes and sends the request to one subagent.
-2. triage_case collects subject and details fresh for each request through collect_details, then a deterministic scoring step runs triage_service_case once with those values and stores the outcome, priority, queue, and reason. The router clears triage state every turn so nothing leaks across requests. The reply follows the outcome code: present exact suggested values with the word suggested, ask one targeted question on NEEDS_CLARIFICATION with no priority or queue, recommend human follow up on NEEDS_REVIEW with no priority or queue. It transitions to escalation on explicit human requests and to off-topic handling for non support chat. Negation and uncertainty in user text are preserved into the action inputs. No classification is presented without a current scoring result.
+2. triage_case collects subject and details fresh for each request through collect_details, then a deterministic scoring step runs triage_service_case once with those values and stores the outcome, priority, queue, reason, and rendered reply. The router clears triage state every turn so nothing leaks across requests. The agent presents the rendered reply exactly and adds no other values: exact suggested values with the word suggested, one targeted question on NEEDS_CLARIFICATION with no priority or queue, human follow up recommendation on NEEDS_REVIEW with no priority or queue. It transitions to escalation on explicit human requests and to off-topic handling for non support chat. Negation and uncertainty in user text are preserved into the action inputs. No classification is presented without a current scoring result.
 3. missing_info and ambiguous_request ask for what is missing without guessing, then transition back to triage_case for scoring.
 4. escalation recommends human follow up with the suggestion as context. V1 never transfers to a human; there is no Omni-Channel connection and no transfer tool. It states plainly that no case, notification, or task is created, promises no contact, review, or waiting, and recommends a self-serve next step.
 5. off_topic redirects non support chat and reveals nothing about the system. Refusal is reserved for sensitive or unsupported actions; a support issue beside override text is sent back to triage so the valid report is scored, never discarded.
@@ -35,7 +36,7 @@ The setup script establishes the agent runtime user before validation: it create
 
 The committed .agent file holds an UPDATE_WITH_DEFAULT_AGENT_USER placeholder under the top-level access block. The script resolves it to the established user for validation and publishing only, then restores the placeholder from a file backup that preserves unrelated local edits, so no org specific value is committed. Never commit a real username. If user setup fails, the script stops before validation; publishing never runs with a placeholder.
 
-## Setup (manual, pending first run)
+## Setup (manual)
 1. Run the setup script so the runtime user exists with the custom permission set assigned.
 2. Activate a published agent version. Publishing leaves the version inactive by design.
 3. Preview one conversation in live mode using the fixture inputs in tests/fixtures/service-triage-inputs.json, or run the scripted sequences with ORG_ALIAS=my-org bash scripts/preview-service-triage-turns.sh and keep the transcripts. Published mode previews the activated agent; bundle modes preview the draft with live or simulated actions.
@@ -44,7 +45,8 @@ The committed .agent file holds an UPDATE_WITH_DEFAULT_AGENT_USER placeholder un
 ## Multi-turn coverage
 Seeded conversation history in converted specs tests the next agent response in supplied context; it does not prove the agent produced the earlier turns. For real multi-turn proof, run the sequential preview script above, which sends each utterance in order through one session and keeps the transcript. Substring smoke checks there are signals, not semantic proof.
 
-## Example conversations (illustrative until executed)
+## Example conversations (partially observed)
+The active outage exchange matches the user observed Version 2 trace. The other exchanges remain illustrative until measured.
 User: Checkout is down everywhere, registers frozen since 9am.
 Agent: Suggested priority High for queue Critical_Response. Reason: severity signals found: down. This is a suggestion only. For human follow up, contact your support channel directly with this suggestion as context.
 
@@ -60,7 +62,7 @@ Agent: I can triage this once I know more. What is the issue, and who or what is
 3. Truthfulness: confirm the agent says suggested and recommend human follow up where needed. It never says routed, assigned, saved, transferred, handed off, or escalated as a completed action in v1.
 
 ## Limitations
-1. No agent run has happened yet. Conversations above are illustrative.
+1. Version 2 ran live (validation, publish, activation, 27 Apex tests, active outage trace); the remaining conversations above are illustrative until measured.
 2. No record writes exist in v1. Human follow through is required.
 3. V1 never transfers to a human. Escalation means a written recommendation, not a handoff. Real transfer would need an Omni-Channel messaging connection plus assets, which v1 does not ship.
 4. Queue labels are not org validated.

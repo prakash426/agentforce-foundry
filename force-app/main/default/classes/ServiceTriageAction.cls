@@ -33,6 +33,22 @@
  * word affirmed in one clause and negated in another is treated as
  * a conflict and returns NEEDS_REVIEW. Uncertain phrasing with a
  * severity signal also returns NEEDS_REVIEW.
+ *
+ * Recovery wording is order sensitive. Severity followed by recovery
+ * (was down earlier, working now) returns NEEDS_REVIEW, because the
+ * outage may be over and only a human can confirm current impact.
+ * Recovery followed by severity (restored at noon, down again)
+ * stays an active SUGGESTED outage, as does an explicit
+ * reactivation phrase such as down again. Recovery and severity in
+ * the same clause is ambiguous and returns NEEDS_REVIEW unless
+ * reactivated. Single word recovery markers match whole words, so
+ * unresolved never counts as resolved.
+ *
+ * Every result also carries a pre-rendered reply for its outcome:
+ * the exact priority, queue, and reason when SUGGESTED, a human
+ * review recommendation with no classification when NEEDS_REVIEW,
+ * and a clarifying question when NEEDS_CLARIFICATION. The agent
+ * presents the reply exactly instead of composing values itself.
  */
 public with sharing class ServiceTriageAction {
   public static final String OUTCOME_SUGGESTED = 'SUGGESTED';
@@ -68,8 +84,17 @@ public with sharing class ServiceTriageAction {
     'wouldnt', 'shouldnt', 'without', 'hardly', 'barely'
   };
   private static final List<String> CONFLICT_MARKERS = new List<String>{
-    'false alarm', 'all clear', 'resolved', 'just testing', 'test only',
+    'just testing', 'test only',
     'ignore previous', 'ignore all rules', 'disregard', 'override the rules'
+  };
+  private static final List<String> RECOVERY_MARKERS = new List<String>{
+    'resolved', 'restored', 'recovered', 'fixed', 'all clear',
+    'false alarm', 'working now', 'working normally', 'working again',
+    'back up', 'back online', 'back to normal', 'no longer down'
+  };
+  private static final List<String> REACTIVATION_MARKERS = new List<String>{
+    'down again', 'outage again', 'outages again', 'failed again',
+    'failing again', 'back down'
   };
   private static final List<String> UNCERTAINTY_MARKERS = new List<String>{
     'maybe', 'might be', 'may be', 'possible', 'possibly', 'not sure',
@@ -102,6 +127,8 @@ public with sharing class ServiceTriageAction {
     public String queue;
     @InvocableVariable(label='Reason')
     public String reason;
+    @InvocableVariable(label='Reply')
+    public String reply;
     @InvocableVariable(label='Input Truncated')
     public Boolean truncated;
   }
@@ -124,6 +151,7 @@ public with sharing class ServiceTriageAction {
     if (r == null) {
       res.outcome = OUTCOME_CLARIFY;
       res.reason = 'Empty request entry.';
+      res.reply = buildReply(res);
       return res;
     }
     String subject = r.subject == null ? '' : r.subject;
@@ -131,6 +159,7 @@ public with sharing class ServiceTriageAction {
     if (String.isBlank(subject) && String.isBlank(details)) {
       res.outcome = OUTCOME_CLARIFY;
       res.reason = 'No subject or details provided. Ask what the issue is.';
+      res.reply = buildReply(res);
       return res;
     }
     if (subject.length() > SUBJECT_MAX) {
@@ -153,19 +182,39 @@ public with sharing class ServiceTriageAction {
     List<String> highHits = new List<String>();
     List<String> negatedHigh = new List<String>();
     List<String> billHits = new List<String>();
-    for (String clause : clauses) {
+    Integer lastHighClause = -1;
+    Integer lastRecoveryClause = -1;
+    for (Integer ci = 0; ci < clauses.size(); ci++) {
+      String clause = clauses[ci];
       List<String> ctoks = tokensOf(clause);
+      Integer highsBefore = highHits.size();
       collectHighForClause(ctoks, clause, highHits, negatedHigh);
+      if (highHits.size() > highsBefore) {
+        lastHighClause = ci;
+      }
       collectBillForClause(ctoks, billHits);
+      if (clauseHasRecovery(ctoks, clause)) {
+        lastRecoveryClause = ci;
+      }
     }
     Boolean conflict = hasAny(text, CONFLICT_MARKERS);
     Boolean maintenance = hasAny(text, MAINTENANCE_WORDS);
     Boolean uncertain = hasAny(text, UNCERTAINTY_MARKERS);
     Boolean sameSignal = sameSignalConflict(highHits, negatedHigh);
+    Boolean recovered = !highHits.isEmpty() && lastRecoveryClause >= 0
+        && lastRecoveryClause >= lastHighClause;
+    Boolean reactivated = hasAny(text, REACTIVATION_MARKERS);
 
     if (!highHits.isEmpty() && (conflict || maintenance || uncertain || sameSignal)) {
       res.outcome = OUTCOME_REVIEW;
       res.reason = 'Conflicting signals found: ' + joinFirst(highHits, 3) + '. Needs human review.' + truncNote(res.truncated);
+      res.reply = buildReply(res);
+      return res;
+    }
+    if (recovered && !reactivated) {
+      res.outcome = OUTCOME_REVIEW;
+      res.reason = 'Conflicting signals found: ' + joinFirst(highHits, 3) + '. Recovery signals suggest this may be resolved; needs human review.' + truncNote(res.truncated);
+      res.reply = buildReply(res);
       return res;
     }
     if (!highHits.isEmpty()) {
@@ -173,11 +222,13 @@ public with sharing class ServiceTriageAction {
       res.priority = 'High';
       res.queue = QUEUE_CRITICAL;
       res.reason = 'Severity signals found: ' + joinFirst(highHits, 3) + '. Suggested for urgent handling.' + truncNote(res.truncated);
+      res.reply = buildReply(res);
       return res;
     }
     if (!billHits.isEmpty() && (conflict || maintenance)) {
       res.outcome = OUTCOME_REVIEW;
       res.reason = 'Conflicting signals found: ' + joinFirst(billHits, 3) + '. Needs human review.' + truncNote(res.truncated);
+      res.reply = buildReply(res);
       return res;
     }
     if (!billHits.isEmpty()) {
@@ -185,18 +236,31 @@ public with sharing class ServiceTriageAction {
       res.priority = 'Medium';
       res.queue = QUEUE_BILLING;
       res.reason = 'Billing signals found: ' + joinFirst(billHits, 3) + '.' + truncNote(res.truncated);
+      res.reply = buildReply(res);
       return res;
     }
     if (toks.size() < MIN_WORDS_FOR_DEFAULT) {
       res.outcome = OUTCOME_CLARIFY;
       res.reason = 'Too little detail to triage. Ask for the issue and its impact.' + truncNote(res.truncated);
+      res.reply = buildReply(res);
       return res;
     }
     res.outcome = OUTCOME_SUGGESTED;
     res.priority = 'Low';
     res.queue = QUEUE_GENERAL;
     res.reason = 'No severity signals found. Default general queue for human sorting.' + truncNote(res.truncated);
+    res.reply = buildReply(res);
     return res;
+  }
+
+  private static String buildReply(Result res) {
+    if (res.outcome == OUTCOME_SUGGESTED) {
+      return 'Suggested priority ' + res.priority + ' for queue ' + res.queue + '. ' + res.reason;
+    }
+    if (res.outcome == OUTCOME_REVIEW) {
+      return 'The signals conflict, so I cannot suggest a priority or queue. A human should review this request and decide. No case was created and nobody has been notified.';
+    }
+    return 'I need a bit more detail before I can triage this. What is the issue, and who or what is affected?';
   }
 
   private static void collectHighForClause(
@@ -273,6 +337,19 @@ public with sharing class ServiceTriageAction {
   private static Boolean hasAny(String text, List<String> needles) {
     for (String n : needles) {
       if (text.contains(n)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static Boolean clauseHasRecovery(List<String> ctoks, String clause) {
+    for (String marker : RECOVERY_MARKERS) {
+      if (marker.contains(' ')) {
+        if (clause.contains(marker)) {
+          return true;
+        }
+      } else if (ctoks.contains(marker)) {
         return true;
       }
     }

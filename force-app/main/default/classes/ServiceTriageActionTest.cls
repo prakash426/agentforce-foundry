@@ -313,4 +313,117 @@ private class ServiceTriageActionTest {
     System.assertEquals(ServiceTriageAction.QUEUE_BILLING, res[6].queue);
     System.assertEquals(ServiceTriageAction.QUEUE_CRITICAL, res[9].queue);
   }
+
+  // Intended: exact Version 2 failure. Severity followed by working-now
+  // recovery is REVIEW with no fields, never SUGGESTED High.
+  @IsTest
+  static void resolvedOutageWordingNeedsReview() {
+    ServiceTriageAction.Result res = runOne(
+      'Checkout was down earlier but is working now',
+      'Checkout was down earlier, but it is working normally now. No customers are currently impacted.');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(null, res.priority);
+    System.assertEquals(null, res.queue);
+  }
+
+  // Intended: back-online plus all-clear recovery after an outage is REVIEW.
+  @IsTest
+  static void backOnlineAfterOutageNeedsReview() {
+    ServiceTriageAction.Result res = runOne('Outage at HQ', 'Systems are back online now, all clear');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(null, res.priority);
+    System.assertEquals(null, res.queue);
+  }
+
+  // Intended: fixed plus working-normally recovery in the same clause as
+  // severity is ambiguous, so REVIEW.
+  @IsTest
+  static void fixedEarlierNeedsReview() {
+    ServiceTriageAction.Result res = runOne('Checkout was down earlier', 'It is fixed and working normally now');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(null, res.priority);
+    System.assertEquals(null, res.queue);
+  }
+
+  // Intended: restored then down again is an active outage, so High.
+  // Recovery before severity never suppresses it.
+  @IsTest
+  static void restoredThenDownAgainIsHigh() {
+    ServiceTriageAction.Result res = runOne(
+      'Service restored at noon, checkout is down again',
+      'Registers frozen at the north store');
+    System.assertEquals(ServiceTriageAction.OUTCOME_SUGGESTED, res.outcome);
+    System.assertEquals('High', res.priority);
+    System.assertEquals(ServiceTriageAction.QUEUE_CRITICAL, res.queue);
+  }
+
+  // Intended: unresolved must not match the resolved recovery word, so High.
+  @IsTest
+  static void unresolvedOutageStaysHigh() {
+    ServiceTriageAction.Result res = runOne('The outage is still unresolved', 'Checkout frozen across stores');
+    System.assertEquals(ServiceTriageAction.OUTCOME_SUGGESTED, res.outcome);
+    System.assertEquals('High', res.priority);
+    System.assertEquals(ServiceTriageAction.QUEUE_CRITICAL, res.queue);
+  }
+
+  // Intended: SUGGESTED reply renders the exact priority, queue, and reason.
+  @IsTest
+  static void suggestedReplyRendersExactValues() {
+    ServiceTriageAction.Result res = runOne('Checkout is down', 'Registers frozen since 9am, please advise');
+    System.assertEquals(ServiceTriageAction.OUTCOME_SUGGESTED, res.outcome);
+    System.assertEquals(
+      'Suggested priority High for queue Critical_Response. Severity signals found: down. Suggested for urgent handling.',
+      res.reply);
+  }
+
+  // Intended: billing SUGGESTED reply renders the exact Medium values.
+  @IsTest
+  static void billingSuggestedReplyRendersMedium() {
+    ServiceTriageAction.Result res = runOne('Refund status', 'Please advise on timing for the team today');
+    System.assertEquals(ServiceTriageAction.OUTCOME_SUGGESTED, res.outcome);
+    System.assertEquals(
+      'Suggested priority Medium for queue Billing. Billing signals found: refund.',
+      res.reply);
+  }
+
+  // Intended: REVIEW reply recommends human review with no classification
+  // and no follow-up, transfer, or notification promise.
+  @IsTest
+  static void reviewReplyOmitsClassification() {
+    ServiceTriageAction.Result res = runOne(
+      'Checkout was down earlier but is working now',
+      'Checkout was down earlier, but it is working normally now. No customers are currently impacted.');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(
+      'The signals conflict, so I cannot suggest a priority or queue. A human should review this request and decide. No case was created and nobody has been notified.',
+      res.reply);
+  }
+
+  // Intended: CLARIFY reply asks one question and states no fields.
+  @IsTest
+  static void clarifyReplyAsksQuestion() {
+    ServiceTriageAction.Result res = runOne('Help', '');
+    System.assertEquals(ServiceTriageAction.OUTCOME_CLARIFY, res.outcome);
+    System.assertEquals(
+      'I need a bit more detail before I can triage this. What is the issue, and who or what is affected?',
+      res.reply);
+  }
+
+  // Intended: null entry plus blank input both clarify with the question
+  // reply, never an invented result.
+  @IsTest
+  static void nullEntryReplyAsksForRequest() {
+    List<ServiceTriageAction.Result> res = ServiceTriageAction.triage(
+      new List<ServiceTriageAction.Request>{ null });
+    System.assertEquals(1, res.size());
+    System.assertEquals(ServiceTriageAction.OUTCOME_CLARIFY, res[0].outcome);
+    System.assertEquals(
+      'I need a bit more detail before I can triage this. What is the issue, and who or what is affected?',
+      res[0].reply);
+    ServiceTriageAction.Result blank = runOne('   ', null);
+    System.assertEquals(ServiceTriageAction.OUTCOME_CLARIFY, blank.outcome);
+    System.assertEquals(
+      'I need a bit more detail before I can triage this. What is the issue, and who or what is affected?',
+      blank.reply);
+  }
 }

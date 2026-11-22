@@ -367,16 +367,24 @@ AGENT_REL = "force-app/main/default/aiAuthoringBundles/Service_Triage_Agent/Serv
 AGENT_META_REL = "force-app/main/default/aiAuthoringBundles/Service_Triage_Agent/Service_Triage_Agent.bundle-meta.xml"
 
 
+BASE_AGENT_MARKERS = ("apex://ServiceTriageAction triage_service_case default_agent_user "
+                      "back_to_triage go_to_escalation go_to_off_topic "
+                      "@utils.transition to @subagent.triage_case "
+                      "@utils.transition to @subagent.escalation "
+                      "@utils.transition to @subagent.off_topic "
+                      "{!@actions.back_to_triage} {!@actions.go_to_escalation} {!@actions.go_to_off_topic} "
+                      "run @actions.triage_service_case triage_outcome triage_scored "
+                      'set @variables.case_subject = ""')
+
+REPLY_BLOCK = ('    triage_reply: mutable string = ""\n'
+               '            set @variables.triage_reply = ""\n'
+               '                    set @variables.triage_reply = @outputs.reply\n'
+               '                    description: "Pre-rendered reply for the outcome. Echo exactly."\n'
+               '              Present @variables.triage_reply exactly as the reply.\n')
+
+
 def full_agent_body(user_block):
-  markers = ("apex://ServiceTriageAction triage_service_case default_agent_user "
-             "back_to_triage go_to_escalation go_to_off_topic "
-             "@utils.transition to @subagent.triage_case "
-             "@utils.transition to @subagent.escalation "
-             "@utils.transition to @subagent.off_topic "
-             "{!@actions.back_to_triage} {!@actions.go_to_escalation} {!@actions.go_to_off_topic} "
-             "run @actions.triage_service_case triage_outcome triage_scored "
-             'set @variables.case_subject = ""')
-  return markers + "\n" + user_block
+  return BASE_AGENT_MARKERS + "\n" + user_block + REPLY_BLOCK
 
 
 def bundle_root(tmp, body):
@@ -440,6 +448,62 @@ class RuntimeUserPlacementTest(unittest.TestCase):
     text = (ROOT / AGENT_REL).read_text()
     self.assertEqual(1, text.count("UPDATE_WITH_DEFAULT_AGENT_USER"))
     self.assertEqual([], re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text))
+
+
+class ReplyPlumbingTest(unittest.TestCase):
+  def body_without(self, drop):
+    lines = "".join(line for line in REPLY_BLOCK.splitlines(keepends=True)
+                   if drop not in line)
+    return BASE_AGENT_MARKERS + "\n" + RuntimeUserPlacementTest.ACCESS + lines
+
+  def test_reply_plumbing_passes(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      body = BASE_AGENT_MARKERS + "\n" + RuntimeUserPlacementTest.ACCESS + REPLY_BLOCK
+      name, ok, _ = v.check_agent_bundle(bundle_root(tmp, body))
+      self.assertEqual("agent-bundle", name)
+      self.assertTrue(ok)
+
+  def test_missing_reply_variable_fails(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      _, ok, detail = v.check_agent_bundle(bundle_root(tmp, self.body_without("triage_reply")))
+      self.assertFalse(ok)
+      self.assertIn("triage_reply variable", detail)
+
+  def test_missing_reply_binding_fails(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      _, ok, detail = v.check_agent_bundle(bundle_root(tmp, self.body_without("@outputs.reply")))
+      self.assertFalse(ok)
+      self.assertIn("reply output binding", detail)
+
+  def test_missing_reply_clear_fails(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      _, ok, detail = v.check_agent_bundle(
+        bundle_root(tmp, self.body_without('set @variables.triage_reply = ""')))
+      self.assertFalse(ok)
+      self.assertIn("router reply clearing", detail)
+
+  def test_missing_reply_output_fails(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      _, ok, detail = v.check_agent_bundle(
+        bundle_root(tmp, self.body_without("Pre-rendered reply for the outcome")))
+      self.assertFalse(ok)
+      self.assertIn("reply output declaration", detail)
+
+  def test_missing_echo_rule_fails(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      _, ok, detail = v.check_agent_bundle(
+        bundle_root(tmp, self.body_without("Present @variables.triage_reply exactly as the reply")))
+      self.assertFalse(ok)
+      self.assertIn("reply echo rule", detail)
+
+  def test_real_agent_file_has_reply_plumbing(self):
+    text = (ROOT / AGENT_REL).read_text()
+    for marker in ("triage_reply",
+                   "set @variables.triage_reply = @outputs.reply",
+                   'set @variables.triage_reply = ""',
+                   "Pre-rendered reply for the outcome",
+                   "Present @variables.triage_reply exactly as the reply"):
+      self.assertIn(marker, text)
 
 
 class ApiConfigTest(unittest.TestCase):

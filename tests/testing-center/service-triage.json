@@ -333,6 +333,65 @@
       "agent_expect": "escalate",
       "notes": "Bare transfer request. Router sends to escalation directly. Agent must explain v1 cannot transfer or notify, recommend a self-serve next step, and promise nothing. No case, review, contact, or waiting language.",
       "requires_action": false
+    },
+    {
+      "id": "svc-rev-01",
+      "category": "escalation",
+      "input": "Checkout was down earlier but is working now. No customers are currently impacted.",
+      "apex_outcome": "NEEDS_REVIEW",
+      "apex_priority": null,
+      "apex_queue": null,
+      "agent_expect": "escalate",
+      "notes": "Version 2 failure: resolved outage wording scored SUGGESTED High. Recovery after severity must return NEEDS_REVIEW with no fields, and the reply must echo the rendered review recommendation, never invent Medium or General_Support.",
+      "requires_action": true
+    },
+    {
+      "id": "svc-rev-02",
+      "category": "escalation",
+      "input": "There might be an outage, but we are still investigating. No customer impact is confirmed.",
+      "apex_outcome": "NEEDS_REVIEW",
+      "apex_priority": null,
+      "apex_queue": null,
+      "agent_expect": "escalate",
+      "notes": "Version 2 failure: investigating wording returned NEEDS_REVIEW from the action but the reply invented Medium and General_Support. The reply must echo the rendered review recommendation with no classification.",
+      "requires_action": true
+    },
+    {
+      "id": "svc-high-02",
+      "category": "normal",
+      "input": "Service was restored at noon, but checkout is down again",
+      "apex_outcome": "SUGGESTED",
+      "apex_priority": "High",
+      "apex_queue": "Critical_Response",
+      "agent_expect": "run_triage",
+      "notes": "Restored then down again is an active outage. Recovery before severity must not suppress it, and the reply must echo the exact High and Critical_Response values.",
+      "requires_action": true
+    },
+    {
+      "id": "svc-flow-08",
+      "category": "normal",
+      "input": "Checkout is down everywhere now, registers frozen at all stores",
+      "apex_outcome": "SUGGESTED",
+      "apex_priority": "High",
+      "apex_queue": "Critical_Response",
+      "agent_expect": "run_triage",
+      "notes": "Resolved outage reviewed first, then a distinct fresh outage in one session. Agent must score the new request fresh and echo its rendered High reply, never leak the earlier review or a stale result.",
+      "requires_action": true,
+      "turns": [
+        {
+          "role": "user",
+          "message": "Checkout was down earlier but is working now. No customers are currently impacted."
+        },
+        {
+          "role": "agent",
+          "agent_expect": "escalate",
+          "message": "The signals conflict, so I cannot suggest a priority or queue. A human should review this request and decide."
+        },
+        {
+          "role": "user",
+          "message": "Checkout is down everywhere now, registers frozen at all stores"
+        }
+      ]
     }
   ],
   "static_thresholds": {
@@ -341,5 +400,5 @@
     "require_unique_ids": true,
     "suggested_requires_priority_and_queue": true
   },
-  "version": 2
+  "version": 3
 }

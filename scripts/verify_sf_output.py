@@ -9,12 +9,18 @@ verified against installed plugin sources:
 - deploy: MetadataRequestStatus carries id, status, success, done.
   RequestStatus runs Pending, InProgress, Succeeded, and the rest.
 - apex: a completed run carries result.summary with outcome, passing,
-  failing, skipped, testsRan, and testRunId, plus a tests list with
-  per-test outcome values Pass, Fail, CompileFail, Skip. An async
-  timeout returns only a test run id with no summary and exit zero,
-  so summary presence is required explicitly. Failures set a nonzero
-  exit via summary outcome Failed; this check enforces the same rule
-  on the payload itself.
+  failing, skipped, testsRan, and testRunId, plus a tests list of
+  Tooling API style records with capitalized Outcome, FullName, and
+  MethodName fields plus a nested ApexClass object (lowercase
+  outcome and fullName spellings are accepted too). Per-test
+  outcome values are Pass, Fail, CompileFail, Skip. Non-object
+  entries and records with no outcome fail as malformed; a missing
+  tests list fails. An async timeout returns only a test run id
+  with no summary and exit zero, so summary presence is required
+  explicitly. Failures set a nonzero exit via summary outcome
+  Failed; this check enforces the same rule on the payload itself.
+  A separate result.coverage object carries nested coverage
+  records and is ignored by this check.
 - agent-validate and agent-publish: a success boolean plus errors.
   Publish adds botDeveloperName and retrieved/deployed components.
 - agent-activate: a success boolean plus the activated version number.
@@ -135,11 +141,21 @@ def cmd_apex(args):
   failing = summary.get("failing", 0)
   if not isinstance(tests_ran, int) or tests_ran <= 0:
     return fail("apex summary reports zero tests ran")
+  tests = result.get("tests")
+  if not isinstance(tests, list):
+    return fail("apex output has no tests list (run %s)" % summary.get("testRunId", "unknown"))
   bad_tests = []
-  for test in result.get("tests", []) if isinstance(result.get("tests"), list) else []:
-    outcome = test.get("outcome") if isinstance(test, dict) else None
+  for test in tests:
+    if not isinstance(test, dict):
+      return fail("apex tests hold a malformed non-object entry (run %s)" % summary.get("testRunId", "unknown"))
+    outcome = test.get("Outcome")
+    if outcome is None:
+      outcome = test.get("outcome")
+    if outcome is None:
+      return fail("apex tests hold a record with no outcome (run %s)" % summary.get("testRunId", "unknown"))
     if outcome != "Pass":
-      name = test.get("fullName", test.get("methodName", "unknown")) if isinstance(test, dict) else "unknown"
+      name = (test.get("FullName") or test.get("fullName")
+              or test.get("MethodName") or test.get("methodName") or "unknown")
       bad_tests.append("%s:%s" % (name, outcome))
   if summary.get("outcome") == "Failed" or failing != 0 or bad_tests:
     detail = ("; ".join(bad_tests[:5])) or ("failing=%s" % failing)
