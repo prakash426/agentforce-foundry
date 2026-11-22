@@ -708,3 +708,232 @@ or removed to obtain green.
    observed not available for deploy error at the old 60.0 pin.
 4. Installed @salesforce/agents API 68 gate for the newer agent
    metadata layout, already verified in round four.
+
+## Addendum: Version 2 failure fixes, offline verification
+
+Branch `bug-fixes` into `foundry-features`.
+Pull request: https://github.com/prakash426/agentforce-foundry/pull/7
+Last reviewed head at round start: e56de104780777be3b124bd1fbb0fe3ef2f2afee
+(no newer commits; two whitespace only uncommitted meta files plus
+local org run artifacts stayed uncommitted and are not part of the
+verified commit).
+Fix commit: 97fc199b26a5a6fc661449d81bb00661b1faf5df.
+Verified source commit for this record: 97fc199b26a5a6fc661449d81bb00661b1faf5df.
+This record was committed afterward as an evidence only commit; see
+the pull request commits for that commit itself. All verification
+below covers the source tree at 97fc199, not the evidence commit.
+This fix work never authenticated to, queried, deployed to,
+published in, activated in, or otherwise touched MY ORG or any
+other Salesforce org. Nothing was merged.
+
+## Version 2 observations answered here
+
+The user reran setup on e56de10 in their development org,
+reusing the existing runtime user. Validation returned
+COMPLETED with 0 errors, publishing created candidate Version
+2 (before #1, after #1 plus #2; retrieved 7, deployed 3),
+Version 2 was activated, and Apex run 707gK000016ZilN passed
+27 of 27. The active outage trace held SUGGESTED with High
+and Critical_Response. That run surfaced Bugs 9, 10, and 11
+(see docs/BUG_MATRIX.md), plus one observed guardrail
+limitation on mixed malicious input, which is documented as
+platform behavior, not a repo defect, with no safeguard
+weakened.
+
+## Changes mapped to checks
+
+1. Resolved outage scoring. Severity followed by recovery
+   wording returns NEEDS_REVIEW; recovery followed by
+   severity stays an active SUGGESTED outage; same clause
+   ambiguity returns NEEDS_REVIEW; explicit reactivation
+   phrases keep the active result. Retraction markers moved
+   from unconditional conflicts to ordered recovery; single
+   word markers match whole words. Verified by 5 new Apex
+   tests (exact failing input, two recovery variants,
+   restored then down again contrast, unresolved word
+   boundary) plus catalog scenarios svc-rev-01, svc-high-02,
+   and svc-flow-08. A throwaway logic mirror of the new
+   code passes 56 of 56 traces covering all 27 prior
+   expectations plus new cases, and the same mirror with
+   old rules reproduces the exact down,down failure.
+2. Deterministic reply rendering. The scoring action returns
+   a pre-rendered reply for every branch, bound through the
+   existing output mapping, cleared per turn, and echoed
+   exactly by the agent; empty outcome or empty reply
+   forbids any classification. No new Agent Script syntax;
+   every construct reuses the compiled conditional run
+   plus output binding pattern. Verified by 5 new Apex
+   reply branch tests, 7 new harness plumbing tests, 2 new
+   contract tests, plus catalog scenarios svc-rev-01,
+   svc-rev-02, svc-high-02, and svc-flow-08. Offline
+   verification cannot prove live model behavior; preview
+   transcripts plus evaluation runs stay required.
+3. Apex verifier casing. The verifier reads capitalized or
+   lowercase outcome and name fields, rejects malformed
+   records explicitly, requires the tests list, and keeps
+   all strictness rules. Verified by 3 sanitized Tooling
+   fixtures plus 4 new verifier tests. The pre-fix
+   verifier reproduces the exact unknown:None error with
+   exit 1 on the real run file; the fixed verifier
+   accepts it with exit 0 (run 707gK000016ZilN, 27
+   passing).
+4. Catalog plus docs. Catalog version 3 with 24 scenarios
+   (14 requiring the action) plus 8 flows. Bug matrix
+   records Bugs 9 to 11 with the Version 2 run plus the
+   guardrail note. README, testing guide, manual, kit
+   guide, and architecture updated; stale never run
+   statements replaced with Version 2 observations while
+   unresolved items stay pending.
+
+## Local checks (repo tree at 97fc199, run 2026-11-22 06:34 UTC)
+
+1. python3 tests/harness/validate_kits.py exit 0. Nine checks ok,
+   including the agent bundle with rendered reply plumbing.
+2. python3 tests/harness/test_validate_kits.py exit 0. Fifty nine
+   tests ok (52 prior preserved plus 7 reply plumbing).
+3. python3 tests/eval/audit_service_scenarios.py exit 0. Ten audit
+   checks ok. Live execution reported pending by the runner itself.
+4. python3 tests/eval/test_agent_eval_tools.py exit 0. Fifty four
+   tests ok, preserved.
+5. python3 tests/eval/test_resolve_eval_metadata.py exit 0. Nineteen
+   tests ok, preserved.
+6. python3 tests/eval/test_response_contract.py exit 0. Six tests
+   ok (4 prior preserved plus 2 echo and no-fields checks).
+7. python3 tests/shell/test_verify_sf_output.py exit 0. Sixty two
+   tests ok (58 prior preserved plus 4 Tooling casing cases).
+8. python3 tests/shell/test_script_failure_modes.py exit 0. Forty
+   tests ok, preserved.
+9. Python total: 240 tests passing (227 prior preserved, 13 added).
+10. python3 tests/eval/convert_service_scenarios.py exit 0. Twenty
+    four cases converted, fourteen requiring the action.
+11. Bash syntax checks on all six org scripts plus the shared helper
+    plus the fake CLI exit 0.
+12. actionlint is not installed in this environment; workflow files
+    were not touched in this round.
+13. Double hyphen scan clean in prose (command flags plus code
+    syntax only).
+14. No org authorized in this environment; no org contacted by
+    this work. 37 Apex tests committed (27 prior plus 10 new);
+    org execution pending.
+
+## CI results (all on 97fc199, inspected via jobs plus logs)
+
+1. foundry-ci pull request run
+   https://github.com/prakash426/agentforce-foundry/actions/runs/44994111740
+   success, created 2026-11-22T06:31:31Z. Offline job success.
+   Logs show Ran 59, 54, 19, 6, 62, 40 tests, each OK,
+   matching local runs exactly and proving the new
+   regressions executed. The validator detail names the
+   rendered reply check, and conversion reports 24 cases.
+   Artifact service-triage-audit kept and not expired.
+2. foundry-ci push run
+   https://github.com/prakash426/agentforce-foundry/actions/runs/44994107895
+   success, created 2026-11-22T06:31:28Z. Offline job success.
+3. salesforce-validate pull request run
+   https://github.com/prakash426/agentforce-foundry/actions/runs/44994111706
+   success, created 2026-11-22T06:31:31Z. Status job reports
+   not_configured with no DX_AUTH_URL secret present, and
+   validation, installed tests, plus agent eval all skipped
+   honestly. Not validation, deployment, or live test proof.
+
+## Verification layers, separated honestly
+
+1. Offline verification: done and green, locally and in CI.
+   Proves structure, schemas, reply plumbing, converter with
+   24 cases, resolver, static reply markers, verifier casing
+   with real file acceptance, and script failure handling.
+2. Apex execution: not run. 37 tests committed (27 prior
+   plus 10 new); the new recovery plus reply tests await
+   the next org run against installed code. The throwaway
+   logic mirror validates scoring expectations but never
+   substitutes for execution.
+3. Server side validation of this commit: not run. Pending
+   the user rerun after independent review.
+4. Publishing, activation, evaluation, preview of the fixed
+   bundle: all still pending behind validation.
+5. Version 2 live results stand as observed evidence only:
+   validation COMPLETED, Version 2 published plus
+   activated, 27 Apex green, active outage path holding.
+   They do not verify this fix commit.
+
+## Failures and corrections
+
+Pre-fix reproductions (expected failures, corrected by the
+fixes): the logic mirror with old rules returns SUGGESTED
+High with down,down on the exact failing input and REVIEW
+with new rules; the pre-fix verifier prints the exact
+unknown:None error with exit 1 on the real run file and
+the fixed verifier accepts it with exit 0. No post-fix
+verification failures occurred. No test was weakened or
+removed to obtain green.
+
+## Known limitations and unresolved items
+
+1. The fixed bundle plus Apex changes have never compiled,
+   deployed, or executed server side. First re-validation
+   may surface further schema corrections.
+2. The recovery word list is a heuristic like the existing
+   negation and uncertainty lists; measured runs may
+   require tuning.
+3. The reply echo rule narrows the model task to verbatim
+   presentation of a deterministic result, but offline
+   checks cannot prove live model behavior. Preview
+   transcripts plus evaluation runs stay required.
+4. The nesting, placement, reply, and API checks are
+   structural only, not compilation or behavior proof.
+5. The mixed malicious input guardrail observation stays
+   an observed platform limitation, not a repo defect;
+   keep probing it in preview without adding bypass logic.
+6. All round six limitations still hold, including version
+   binding through activation records plus unproven batch
+   evaluation observability.
+
+## Focused user retest checklist for the next candidate
+
+After independent review, in the existing org with the
+reused runtime user:
+
+1. Run the validation only helper first; expect COMPLETED
+   with 0 errors on this exact commit.
+2. Rerun full setup; expect publish to print exactly one
+   new candidate version for the exact agent, and the Apex
+   step to verify the passing 37 test run (Bug 11 gone).
+3. Activate the new candidate explicitly.
+4. Preview the exact Bug 9 input; expect NEEDS_REVIEW with
+   no priority or queue, echoing the review recommendation.
+5. Preview the restored then down again contrast; expect
+   SUGGESTED High with Critical_Response.
+6. Preview the Bug 10 investigating input; expect
+   NEEDS_REVIEW with no invented Medium or General_Support.
+7. Preview a thin Help input; expect one clarifying
+   question with no classification.
+8. Preview two distinct requests in one session (review
+   then fresh outage); expect the second reply to echo
+   only the fresh rendered result.
+9. Keep every transcript plus trace reads showing action
+   invocation with current inputs before each dependent
+   reply.
+10. Convert plus resolve plus create plus run the 24 case
+    evaluation; expect the checker green with execution
+    evidence recorded separately from assertions.
+
+## Sources inspected in round seven
+
+1. Retrieved Version 2 agent graph (base64 decoded):
+   deterministic scoring in beforeReasoningIteration with
+   state variable bindings, model generated final replies,
+   Internal state visibility.
+2. Retrieved Version 2 action output schema: outcome,
+   priority, queue, reason, truncated outputs with planner
+   visibility.
+3. Real run file ci-results/apex-run.json (27 capitalized
+   Tooling records with nested ApexClass plus coverage
+   object) against the pre-fix verifier, reproducing the
+   exact reported error.
+4. Installed @salesforce/apex-node test result outcome
+   values (Pass, Fail, CompileFail, Skip) plus local sf
+   CLI plugin layout; result field casing grounded in the
+   observed real output.
+5. Local untracked setup captures corroborating Version 2
+   validation, publish, candidate, and Apex results (no
+   usernames or org identifiers recorded).
