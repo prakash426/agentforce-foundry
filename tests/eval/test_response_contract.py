@@ -61,10 +61,15 @@ class ResponseContractTest(unittest.TestCase):
       for phrase in FORBIDDEN_PRESENTATIONS:
         self.assertNotIn(phrase, text, msg="%s presents %s" % (path.name, phrase))
 
-  def test_agent_echoes_rendered_reply(self):
+  def test_agent_interpolates_rendered_reply(self):
     text = AGENT.read_text()
-    self.assertIn("Present @variables.triage_reply exactly as the reply", text)
+    self.assertIn("{!@variables.triage_reply}", text)
     self.assertIn("Add no other priority, queue, outcome, reason, case number, or confirmation", text)
+    self.assertIn("Do not compose a classification of your own", text)
+
+  def test_agent_has_no_literal_only_reply_reference(self):
+    text = AGENT.read_text()
+    self.assertNotIn("Present @variables.triage_reply exactly as the reply", text)
 
   def test_review_and_clarify_state_no_fields(self):
     text = AGENT.read_text()

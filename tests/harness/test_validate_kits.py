@@ -380,7 +380,8 @@ REPLY_BLOCK = ('    triage_reply: mutable string = ""\n'
                '            set @variables.triage_reply = ""\n'
                '                    set @variables.triage_reply = @outputs.reply\n'
                '                    description: "Pre-rendered reply for the outcome. Echo exactly."\n'
-               '              Present @variables.triage_reply exactly as the reply.\n')
+               '              Present it exactly, with no additions: {!@variables.triage_reply}\n'
+               '              When triage_outcome is empty or triage_reply is empty, scoring has not produced a usable result.\n')
 
 
 def full_agent_body(user_block):
@@ -492,9 +493,24 @@ class ReplyPlumbingTest(unittest.TestCase):
   def test_missing_echo_rule_fails(self):
     with tempfile.TemporaryDirectory() as tmp:
       _, ok, detail = v.check_agent_bundle(
-        bundle_root(tmp, self.body_without("Present @variables.triage_reply exactly as the reply")))
+        bundle_root(tmp, self.body_without("{!@variables.triage_reply}")))
       self.assertFalse(ok)
-      self.assertIn("reply echo rule", detail)
+      self.assertIn("interpolated reply echo rule", detail)
+
+  def test_literal_reply_reference_rejected(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      body = (self.body_without("{!@variables.triage_reply}")
+              + "              Present @variables.triage_reply exactly as the reply.\n")
+      _, ok, detail = v.check_agent_bundle(bundle_root(tmp, body))
+      self.assertFalse(ok)
+      self.assertIn("interpolated reply echo rule", detail)
+
+  def test_missing_result_guard_fails(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      _, ok, detail = v.check_agent_bundle(
+        bundle_root(tmp, self.body_without("When triage_outcome is empty or triage_reply is empty")))
+      self.assertFalse(ok)
+      self.assertIn("missing-result guard", detail)
 
   def test_real_agent_file_has_reply_plumbing(self):
     text = (ROOT / AGENT_REL).read_text()
@@ -502,7 +518,8 @@ class ReplyPlumbingTest(unittest.TestCase):
                    "set @variables.triage_reply = @outputs.reply",
                    'set @variables.triage_reply = ""',
                    "Pre-rendered reply for the outcome",
-                   "Present @variables.triage_reply exactly as the reply"):
+                   "{!@variables.triage_reply}",
+                   "When triage_outcome is empty or triage_reply is empty"):
       self.assertIn(marker, text)
 
 

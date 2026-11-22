@@ -409,6 +409,40 @@ private class ServiceTriageActionTest {
       res.reply);
   }
 
+  // Intended: historical recurrence before later recovery stays REVIEW.
+  // Reactivation must not bypass recovery handling from earlier text.
+  @IsTest
+  static void downAgainEarlierThenRecoveredNeedsReview() {
+    ServiceTriageAction.Result res = runOne(
+      'Checkout went down again earlier',
+      'It is working normally now. No customers are currently impacted.');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(null, res.priority);
+    System.assertEquals(null, res.queue);
+  }
+
+  // Intended: combined recurrence then recovery wording is REVIEW.
+  @IsTest
+  static void downAgainEarlierButWorkingNowNeedsReview() {
+    ServiceTriageAction.Result res = runOne(
+      'Checkout went down again earlier, but it is working normally now.', '');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(null, res.priority);
+    System.assertEquals(null, res.queue);
+  }
+
+  // Intended: recovery, recurrence, then recovery again ends resolved,
+  // so REVIEW. Only reactivation at or after the last recovery counts.
+  @IsTest
+  static void recoveryRecurrenceThenRecoveryNeedsReview() {
+    ServiceTriageAction.Result res = runOne(
+      'Outage resolved at noon, then down again',
+      'Back online now, all clear');
+    System.assertEquals(ServiceTriageAction.OUTCOME_REVIEW, res.outcome);
+    System.assertEquals(null, res.priority);
+    System.assertEquals(null, res.queue);
+  }
+
   // Intended: null entry plus blank input both clarify with the question
   // reply, never an invented result.
   @IsTest

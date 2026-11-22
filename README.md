@@ -14,12 +14,12 @@ Outcomes from the Apex action:
 - `NEEDS_CLARIFICATION` means input is missing or too thin.
 - `NEEDS_REVIEW` means signals conflict, so a human should decide.
 
-Priority and queue are set only for `SUGGESTED`. Every outcome also carries a pre-rendered `reply`: exact values plus reason when `SUGGESTED`, a human review recommendation with no classification when `NEEDS_REVIEW`, and a clarifying question when `NEEDS_CLARIFICATION`. The agent presents the reply exactly. Queue labels (`Critical_Response`, `Billing`, `General_Support`) are suggestions, never validated against any org. Input limits: subject scored on its first 255 chars, details on its first 4000; longer inputs set `truncated` to true. Output order always matches input order.
+Priority and queue are set only for `SUGGESTED`. Every outcome also carries a pre-rendered `reply`: exact values plus reason when `SUGGESTED`, a human review recommendation with no classification when `NEEDS_REVIEW`, and a clarifying question when `NEEDS_CLARIFICATION`. The response instruction interpolates that value into the prompt and asks the model to present it with no additions. Construction is deterministic; delivery is model mediated, so exact live output is verified by comparing the action reply against the chat response, never assumed. Queue labels (`Critical_Response`, `Billing`, `General_Support`) are suggestions, never validated against any org. Input limits: subject scored on its first 255 chars, details on its first 4000; longer inputs set `truncated` to true. Output order always matches input order.
 
 ## What the starter does
 
-- Scores one support request per call through `ServiceTriageAction`, a deterministic word based classifier with clause scoped negation, contraction handling, conflict detection, order sensitive recovery scoring, and documented limits. No queries, no DML.
-- Holds a multi-turn conversation through `Service_Triage_Agent`: welcomes, routes, asks one targeted clarifying question when needed, presents the deterministically rendered reply exactly, and recommends human follow up on conflicting signals or explicit request.
+- Scores one support request per call through `ServiceTriageAction`, a deterministic word based classifier with clause scoped negation, contraction handling, conflict detection, order sensitive recovery plus reactivation scoring, and documented limits. No queries, no DML.
+- Holds a multi-turn conversation through `Service_Triage_Agent`: welcomes, routes, asks one targeted clarifying question when needed, interpolates the rendered reply into the response instruction with no independent composition, and recommends human follow up on conflicting signals or explicit request.
 - Returns to triage after clarification, moves to off-topic handling for non support chat, and never reuses stale subject or details across distinct requests.
 - Treats customer text as data: override style phrases beside a severity signal force `NEEDS_REVIEW`, and alone they are inert because v1 takes no actions.
 
@@ -29,11 +29,11 @@ Boundaries: no record writes, no real human transfer (v1 has no messaging connec
 
 | Kit | Apex action plus tests | Permission set | Agent bundle | Scenario catalog | Org execution |
 | --- | --- | --- | --- | --- | --- |
-| Service Triage | Ready, 37 tests committed | Ready | Ready, deterministic scoring plus rendered reply | Ready, 24 scenarios plus 8 flows | Version 2 live (27 Apex green, active outage path holds); Bugs 9 to 11 fixes pending retest |
+| Service Triage | Ready, 40 tests committed | Ready | Ready, deterministic scoring plus interpolated reply | Ready, 24 scenarios plus 8 flows | Version 2 live (27 Apex green, active outage path holds); Bugs 9 to 11 plus findings 4, 5 fixes pending retest |
 | Sales Qualification | Ready | Ready | Pending | Legacy sample only | Pending |
 | Internal Help | Ready | Ready | Pending | Legacy sample only | Pending |
 
-Service Triage is the complete starter. Sales and Internal Help ship working Apex actions while their agent integration is still pending. The first live Version 1 conversation behavior failed acceptance testing (fabricated classifications, no action execution, false follow-up promises); see [bug matrix](docs/BUG_MATRIX.md). Version 2 validated, published, activated, ran 27 Apex tests green, and held the active outage path live, but found resolved outage scoring plus reply invention failures (Bugs 9 to 11). Fixes in this branch are offline verified only and await staged retest in the existing org.
+Service Triage is the complete starter. Sales and Internal Help ship working Apex actions while their agent integration is still pending. The first live Version 1 conversation behavior failed acceptance testing (fabricated classifications, no action execution, false follow-up promises); see [bug matrix](docs/BUG_MATRIX.md). Version 2 validated, published, activated, ran 27 Apex tests green, and held the active outage path live, but found resolved outage scoring plus reply invention failures (Bugs 9 to 11). Review then found the literal reply reference plus global reactivation (findings 4, 5). Fixes in this branch are offline verified only and await staged retest in the existing org.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ triage_case  missing_info  ambiguous_request  escalation     off_topic
     v
 collect_details, then deterministic ServiceTriageAction run
     |
-rendered reply echoed exactly, per outcome:
+rendered reply interpolated into the prompt, per outcome:
 SUGGESTED (exact priority plus queue plus reason)
 NEEDS_CLARIFICATION (one targeted question, no fields)
 NEEDS_REVIEW (honest human recommendation, no fields)
@@ -133,7 +133,7 @@ Each stage is distinct. The scripts and CI enforce the order and verify every st
 4. Authoring bundle validation: `sf agent validate` compiles the Agent Script. A pass means it compiles, not that it is published and not that it behaves correctly at runtime. Run the validation only helper first after any bundle edit; see the manual checkpoint.
 5. Publish: `sf agent publish` creates an inactive candidate version plus its agent metadata, retrieved back to the project in either the legacy bots layout or the current aiAgentDefinitionVersions layout. Deployment alone never creates a version. Publish JSON carries no version number; the candidate is identified from the retrieval diff for the exact agent identity, filtered before comparing versions. Similar agent names never match.
 6. Activate: `sf agent activate` makes one version live. Publishing leaves versions inactive by design. Activation in your own org stays an explicit manual choice; CI activates only inside its disposable scratch org.
-7. Apex tests: run against installed candidate code with coverage kept. Thirty seven tests are committed; Version 2 ran 27 green and the 10 new recovery plus reply tests await org execution.
+7. Apex tests: run against installed candidate code with coverage kept. Forty tests are committed; Version 2 ran 27 green and the 13 new recovery plus reply plus ordering tests await org execution.
 8. Agent evaluation: convert committed scenarios to a test spec with required actions from the independent catalog flag (not from final response behavior alone), resolve names against the selected candidate version only, create the test, run it, and score results against catalog thresholds with commit, version, and run id recorded. Scoring separates required action execution evidence from assertion verdicts. Seeded history never proves earlier turns executed.
 9. Sequential preview (optional): send scripted multi-turn conversations through preview sessions and keep transcripts. Use trace reads for action execution proof when needed.
 
@@ -192,10 +192,10 @@ CI runs every offline layer on each push and pull request, plus honest org gated
 ## Known limitations
 
 - Version 1 reached an org (deploy, user setup, validation, publish, 25 Apex tests, activation) but its conversations failed acceptance testing. Version 2 revalidated, published, activated, and ran 27 Apex tests green, holding the active outage path live, but found Bugs 9 to 11. The fixes here are offline verified only; no fix is org verified before retesting.
-- The agent bundle uses deterministic scoring plus a deterministically rendered reply with prompt instructions following documented Agent Script semantics. The committed recovery plus reply changes still await server side validation, publishing, activation, and execution in the user org. A validation pass never establishes runtime behavior, and offline reply tests never prove live model behavior.
-- Thirty seven Apex tests are committed; the 10 new recovery plus reply tests still await execution in the user org.
+- The agent bundle uses deterministic scoring plus a deterministically rendered reply interpolated into the response instruction. Apex construction is deterministic but delivery is model mediated: an instruction asking the model to repeat the value does not itself guarantee exact live output, so retest compares the action reply against the chat response. The committed changes still await server side validation, publishing, activation, and execution in the user org. A validation pass never establishes runtime behavior, and offline reply tests never prove live model behavior.
+- Forty Apex tests are committed; the 13 new recovery plus reply plus ordering tests still await execution in the user org.
 - Queue labels are suggestions, never validated against any org.
-- Negation, uncertainty, and recovery word lists are heuristics; measured runs may require tuning.
+- Negation, uncertainty, recovery, and reactivation word lists plus clause ordering are heuristics; measured runs may require tuning.
 - Converter topic and action names resolve against retrieved metadata; required actions come from the independent catalog flag and are checked separately from response assertions. Custom JSONPath evaluations ship empty until a first verbose run. Logic run observability in the runner is unproven until the first measured run; use trace reads for action proof when needed.
 - Publish JSON carries no version number; candidate identity rests on the exact agent retrieval diff plus resolver report plus recorded activation.
 - English only. No record writes in v1. No human transfer in v1.

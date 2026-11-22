@@ -306,14 +306,16 @@ def check_agent_bundle(root):
       ("set @variables.triage_reply = @outputs.reply", "reply output binding"),
       ('set @variables.triage_reply = ""', "router reply clearing"),
       ("Pre-rendered reply for the outcome", "reply output declaration"),
-      ("Present @variables.triage_reply exactly as the reply", "reply echo rule")):
+      ("{!@variables.triage_reply}", "interpolated reply echo rule"),
+      ("When triage_outcome is empty or triage_reply is empty", "missing-result guard")):
     if marker not in text:
       return ("agent-bundle", False, "agent script lacks " + why + "; scoring must render "
-                                     "the reply deterministically and the agent must echo it")
+                                     "the reply deterministically, the response instruction must "
+                                     "interpolate its value, and empty results must stay silent")
   if "AGENT" not in meta.read_text():
     return ("agent-bundle", False, "bundle meta does not declare AGENT type")
   return ("agent-bundle", True, "agent script and bundle meta present with action binding, transitions, "
-                                "deterministic scoring plus rendered reply, access block runtime user, "
+                                "deterministic scoring plus interpolated reply, access block runtime user, "
                                 "and no nested conditionals (structural only; server compile plus live "
                                 "execution need an org run)")
 

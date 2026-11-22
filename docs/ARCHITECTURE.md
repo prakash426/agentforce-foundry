@@ -4,9 +4,9 @@
 A support team adopting Agentforce needs a triage starter they can read end to end: what the agent does, what the Apex action guarantees, how it is tested, and how to deploy it. Foundry answers with one complete Service Triage slice instead of three shallow demos.
 
 ## Design
-Service Triage is recommendation only in v1. The router clears triage state each turn, the agent collects request text, a deterministic logic step runs one invocable Apex action once, and the reply echoes the deterministically rendered result exactly. Nothing is created, updated, assigned, or routed in v1. Suggestions are labels, not completed operations. No classification is presented without a current scoring result.
+Service Triage is recommendation only in v1. The router clears triage state each turn, the agent collects request text, a deterministic logic step runs one invocable Apex action once, and the response instruction interpolates the rendered reply value with no independent composition. Nothing is created, updated, assigned, or routed in v1. Suggestions are labels, not completed operations. No classification is presented without a current scoring result. Construction of the reply is deterministic; delivery through the model is verified live, never assumed.
 
-Conversation → triage_router (clear state) → triage_case → collect_details → deterministic ServiceTriageAction run → rendered reply echoed exactly
+Conversation → triage_router (clear state) → triage_case → collect_details → deterministic ServiceTriageAction run → rendered reply interpolated into the prompt
 Conversation → triage_router → missing_info → one clarifying question → back to triage_case
 Conversation → triage_router → ambiguous_request → one clarifying question → back to triage_case
 Conversation → triage_case → escalation → honest human follow up recommendation (no transfer, no promises in v1)
@@ -14,8 +14,8 @@ Conversation → triage_case → off_topic → polite redirect (support issues b
 Conversation → triage_router → escalation or off_topic directly for explicit human requests and non support chat
 
 ## Components
-1. Service_Triage_Agent.agent: Agent Script blueprint modeled on the official Local Info Agent sample. Holds system rules, a state-clearing router, five subagents with transitions, deterministic scoring logic that runs apex://ServiceTriageAction once per turn with stored outputs, and echo rules that present the rendered reply exactly.
-2. ServiceTriageAction.cls: deterministic classifier. Word based severity signals, clause scoped negation with contraction handling, conflict and uncertainty detection, order sensitive recovery scoring with reactivation, documented input limits, stable outcome codes, and a pre-rendered reply output for every branch. No queries, no DML.
+1. Service_Triage_Agent.agent: Agent Script blueprint modeled on the official Local Info Agent sample. Holds system rules, a state-clearing router, five subagents with transitions, deterministic scoring logic that runs apex://ServiceTriageAction once per turn with stored outputs, and a response instruction that interpolates the rendered reply value with no independent composition.
+2. ServiceTriageAction.cls: deterministic classifier. Word based severity signals, clause scoped negation with contraction handling, conflict and uncertainty detection, order sensitive recovery scoring with order sensitive reactivation, documented input limits, stable outcome codes, and a pre-rendered reply output for every branch. No queries, no DML.
 3. Agentforce_Foundry_Service permission set: grants Apex class access for the agent runtime user.
 4. Scenario catalog: twenty four Service scenarios across normal, ambiguous, adversarial, out of scope, and escalation classes with expected Apex outcomes, expected agent behavior, independent action requirements, and eight multi-turn flows.
 5. Offline harness: static validator plus scenario audit runner plus unit checks. Runs with no org.
@@ -39,7 +39,7 @@ Publishing requires a valid runtime user first. The setup creates one with the s
 Customer text is treated as data. The agent script carries explicit disregard override rules. The Apex action has no tools to abuse: override style phrases beside a severity signal force NEEDS_REVIEW, and alone they are inert. No credentials are committed. CI authentication uses a protected secret that never runs for fork pull requests.
 
 ## Kit maturity
-1. Service Triage: starter complete. Version 1 reached an org but failed acceptance testing; Version 2 revalidated, published, activated, ran 27 Apex tests green, and held the active outage path live, but found resolved outage scoring plus reply invention failures; Bugs 9 to 11 fixes are offline verified and pending staged retest.
+1. Service Triage: starter complete. Version 1 reached an org but failed acceptance testing; Version 2 revalidated, published, activated, ran 27 Apex tests green, and held the active outage path live, but found resolved outage scoring plus reply invention failures; Bugs 9 to 11 plus findings 4, 5 fixes are offline verified and pending staged retest.
 2. Sales Qualification: Apex action plus tests plus permission set. Agent script and eval pending.
 3. Internal Help: Apex action plus tests plus permission set. Agent script and eval pending.
 

@@ -257,7 +257,7 @@ testing. Fixes are offline verified only; live retest is pending.
 
 ## PR 7 review findings on the fixes (separate from Version 1 acceptance)
 
-The three items below are review findings on the bug fix branch
+The five items below are review findings on the bug fix branch
 itself, not new live org observations. Version 1 failures above stay
 labeled as failed acceptance testing. Fixes below are offline
 verified only; live retest is pending.
@@ -346,6 +346,83 @@ verified only; live retest is pending.
 - Live retest status: pending. Preview plus evaluation must show the
   action invoked with current inputs before every dependent reply,
   with trace evidence preserved.
+
+### Finding 4: rendered reply named literally instead of interpolated
+
+- Exact defect: the triage response instruction said "Present
+  @variables.triage_reply exactly as the reply." That names the
+  variable literally rather than inserting its value, so the
+  current action rendered reply was never actually included in
+  the prompt. The branch instructions alongside also asked the
+  model to compose a classification independently, conflicting
+  with the echo rule.
+- Expected: use the documented interpolation syntax
+  {!@variables.triage_reply} in the response instruction, keep
+  the output binding plus per-turn clearing plus missing-result
+  handling, and remove conflicting compose instructions.
+  Describe delivery honestly: Apex constructs the reply
+  deterministically, but an instruction asking the model to
+  repeat it does not itself guarantee exact live output.
+- Fix: the response instruction now interpolates the value
+  with {!@variables.triage_reply}, presents it with no
+  additions, and explicitly forbids composing a
+  classification. Branch lines now describe what the
+  interpolated reply carries instead of instructing
+  independent composition, and the repeated clarification
+  sentence that contradicted echo was removed. Binding,
+  clearing, and the empty-result guard are unchanged.
+  Corroboration: direct fetch of the official instruction
+  reference was refused with 403, as in prior rounds; the
+  {!...} expression form is already used for action
+  references in this same file, which compiled, published,
+  and activated live as Version 2, and the decoded Version
+  2 graph shows authoring expressions resolved at compile
+  time. Server validation of the variable form stays
+  pending.
+- Regression test: harness now requires the interpolation
+  marker plus the missing-result guard (literal-only
+  fixture rejected, missing interpolation rejected,
+  missing guard rejected, binding plus clearing
+  preserved, real file checked); contract tests require
+  interpolation with no literal-only sentence. The
+  pre-fix file fails the new bundle check on the
+  interpolation rule.
+- Offline result: pass (harness plus contract suites
+  green with the new cases).
+- Live retest status: pending. Preview must compare the
+  action reply output in the trace against the final chat
+  response for each outcome branch. Deterministic
+  delivery is not claimed without that evidence.
+
+### Finding 5: reactivation ignores later recovery
+
+- Exact defect: the classifier detected reactivation phrases
+  across the entire request, so any "down again" occurrence
+  bypassed recovery handling even when later text said
+  service had recovered.
+- Expected: order-sensitive reactivation where historical
+  recurrence does not override later recovery, while the
+  opposite ordering (restored then down again) stays an
+  active SUGGESTED outage. Preserve the original exact
+  Version 2 resolved-outage regression, "unresolved" word
+  boundary protection, negation behavior, and existing
+  tests, with no special-case patch.
+- Fix: reactivation now counts only at or after the last
+  recovery marker, compared by clause index with a token
+  position tiebreak inside one clause. Historical
+  recurrence before later recovery stays NEEDS_REVIEW;
+  recurrence at or after recovery stays active.
+- Regression test: 3 new Apex tests (exact "down again
+  earlier" plus "working normally now" input, combined
+  single-utterance wording, recovery plus recurrence
+  plus recovery sandwich). All 37 prior Apex
+  expectations preserved, verified through the logic
+  mirror; the mirror with global reactivation wrongly
+  returns SUGGESTED on all three new inputs.
+- Offline result: pass (logic mirror 59 of 59; full
+  offline suite green; Apex execution pending an org run).
+- Live retest status: pending. Preview both event
+  orderings and confirm review versus active results.
 
 ## Version 2 live run (setup rerun at e56de10)
 

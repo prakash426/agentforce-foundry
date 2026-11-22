@@ -38,11 +38,14 @@
  * (was down earlier, working now) returns NEEDS_REVIEW, because the
  * outage may be over and only a human can confirm current impact.
  * Recovery followed by severity (restored at noon, down again)
- * stays an active SUGGESTED outage, as does an explicit
- * reactivation phrase such as down again. Recovery and severity in
- * the same clause is ambiguous and returns NEEDS_REVIEW unless
- * reactivated. Single word recovery markers match whole words, so
- * unresolved never counts as resolved.
+ * stays an active SUGGESTED outage. Recurrence wording such as
+ * down again only reactivates when it stands at or after the last
+ * recovery; historical recurrence before later recovery (down
+ * again earlier, working normally now) stays NEEDS_REVIEW.
+ * Recovery and severity in the same clause is ambiguous and
+ * returns NEEDS_REVIEW unless reactivated later in that clause.
+ * Single word recovery markers match whole words, so unresolved
+ * never counts as resolved.
  *
  * Every result also carries a pre-rendered reply for its outcome:
  * the exact priority, queue, and reason when SUGGESTED, a human
@@ -203,7 +206,7 @@ public with sharing class ServiceTriageAction {
     Boolean sameSignal = sameSignalConflict(highHits, negatedHigh);
     Boolean recovered = !highHits.isEmpty() && lastRecoveryClause >= 0
         && lastRecoveryClause >= lastHighClause;
-    Boolean reactivated = hasAny(text, REACTIVATION_MARKERS);
+    Boolean reactivated = reactivatedAfterRecovery(clauses, lastRecoveryClause);
 
     if (!highHits.isEmpty() && (conflict || maintenance || uncertain || sameSignal)) {
       res.outcome = OUTCOME_REVIEW;
@@ -354,6 +357,60 @@ public with sharing class ServiceTriageAction {
       }
     }
     return false;
+  }
+
+  private static Boolean reactivatedAfterRecovery(List<String> clauses, Integer lastRecoveryClause) {
+    if (lastRecoveryClause < 0 || lastRecoveryClause >= clauses.size()) {
+      return false;
+    }
+    String recoveryClause = clauses[lastRecoveryClause];
+    Integer recoveryToken = lastRecoveryTokenIndex(tokensOf(recoveryClause), recoveryClause);
+    for (Integer ci = clauses.size() - 1; ci >= 0; ci--) {
+      String clause = clauses[ci];
+      Integer tokIdx = lastReactivationTokenIndex(tokensOf(clause), clause);
+      if (tokIdx < 0) {
+        continue;
+      }
+      if (ci > lastRecoveryClause) {
+        return true;
+      }
+      if (ci < lastRecoveryClause) {
+        return false;
+      }
+      return tokIdx > recoveryToken;
+    }
+    return false;
+  }
+
+  private static Integer lastRecoveryTokenIndex(List<String> ctoks, String clause) {
+    Integer best = -1;
+    for (String marker : RECOVERY_MARKERS) {
+      if (marker.contains(' ')) {
+        Integer atPos = clause.lastIndexOf(marker);
+        if (atPos >= 0) {
+          best = Math.max(best, tokensOf(clause.substring(0, atPos)).size());
+        }
+      } else {
+        for (Integer i = ctoks.size() - 1; i >= 0; i--) {
+          if (ctoks[i] == marker) {
+            best = Math.max(best, i);
+            break;
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  private static Integer lastReactivationTokenIndex(List<String> ctoks, String clause) {
+    Integer best = -1;
+    for (String marker : REACTIVATION_MARKERS) {
+      Integer atPos = clause.lastIndexOf(marker);
+      if (atPos >= 0) {
+        best = Math.max(best, tokensOf(clause.substring(0, atPos)).size());
+      }
+    }
+    return best;
   }
 
   private static String straightenApostrophes(String raw) {
